@@ -1,0 +1,9 @@
+numpy
+onnxruntime
+tokenizers
+huggingface-hub
+psycopg[binary]
+fastapi
+uvicorn
+streamlit
+httpx
