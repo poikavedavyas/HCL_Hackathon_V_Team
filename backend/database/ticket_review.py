@@ -57,6 +57,22 @@ def save_feedback(ticket_id: UUID, feedback: str, note: str) -> bool:
         return result.rowcount == 1
 
 
+def resolution_timing() -> dict:
+    """Summarize elapsed time for tickets resolved through this prototype."""
+    with connect() as connection:
+        count, mean_seconds = connection.execute(
+            """
+            SELECT count(*), avg(extract(epoch FROM resolved_at - created_at))
+            FROM incoming_tickets
+            WHERE resolved_at IS NOT NULL
+            """
+        ).fetchone()
+    return {
+        "resolved_tickets": count,
+        "assisted_mttr_seconds": float(mean_seconds) if mean_seconds is not None else None,
+    }
+
+
 def approve_ticket(
     ticket_id: UUID, category: str, subcategory: str, priority: str, resolution: str,
 ) -> str | None:

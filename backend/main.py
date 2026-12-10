@@ -17,6 +17,7 @@ from .database.ticket_review import (
     ApprovalConflict,
     approve_ticket,
     initialize_review_table,
+    resolution_timing,
     save_feedback,
     save_pending_ticket,
 )
@@ -107,6 +108,14 @@ def health() -> dict:
     except (KeyError, psycopg.Error) as exc:
         raise HTTPException(status_code=503, detail="PostgreSQL is unavailable.") from exc
     return {"status": "ok"}
+
+
+@app.get("/api/metrics")
+def metrics() -> dict:
+    try:
+        return resolution_timing()
+    except (KeyError, psycopg.Error) as exc:
+        raise HTTPException(status_code=503, detail="Resolution timing is unavailable.") from exc
 
 
 @app.post("/api/tickets/analyze")

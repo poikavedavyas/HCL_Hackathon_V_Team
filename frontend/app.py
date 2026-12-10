@@ -27,6 +27,27 @@ def post(path: str, payload: dict) -> dict | None:
     return None
 
 
+def load_resolution_timing() -> dict | None:
+    try:
+        response = httpx.get(f"{API_URL}/api/metrics", timeout=3)
+        response.raise_for_status()
+        return response.json()
+    except (httpx.HTTPError, ValueError):
+        return None
+
+
+def show_mttr() -> None:
+    timing = st.session_state.get("resolution_timing")
+    seconds = timing["assisted_mttr_seconds"] if timing else None
+    st.metric("MTTR", f"{seconds / 60:.2f} min" if seconds is not None else "—")
+    if seconds is not None:
+        st.caption(f'Average submission-to-approval time across {timing["resolved_tickets"]} approved tickets.')
+    elif timing is not None:
+        st.caption("MTTR appears after the first ticket is approved.")
+    else:
+        st.caption("Resolution timing is currently unavailable.")
+
+
 with st.form("ticket"):
     title = st.text_input("Ticket title", max_chars=200)
     description = st.text_area("Describe the issue", max_chars=3000)
@@ -40,6 +61,7 @@ if submitted:
         analysis = post("/api/tickets/analyze", {"title": title, "description": description})
     if analysis is not None:
         st.session_state["ticket_analysis"] = analysis
+        st.session_state["resolution_timing"] = load_resolution_timing()
         st.session_state.pop("ticket_approval", None)
 
 if result := st.session_state.get("ticket_analysis"):
@@ -63,6 +85,8 @@ if result := st.session_state.get("ticket_analysis"):
         for match in result["matches"]:
             with st.expander(f'{match["id"]} · {match["title"]} · {match["similarity"]:.2f}'):
                 st.text(match["resolution"])
+
+    show_mttr()
 
     st.subheader("Analyst review")
     with st.form(f"feedback-{ticket_id}"):
@@ -95,4 +119,5 @@ if result := st.session_state.get("ticket_analysis"):
                     "priority": priority, "resolution": resolution,
                 }):
                     st.session_state["ticket_approval"] = approved
+                    st.session_state["resolution_timing"] = load_resolution_timing()
                     st.rerun()
